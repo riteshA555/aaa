@@ -1,164 +1,81 @@
-import { useState } from 'react';
-import { Plus, Search, Filter, Calendar, User, Package, IndianRupee, Clock, CheckCircle2, XCircle } from 'lucide-react';
-import { CreateOrderModal } from '../components/CreateOrderModal';
-
-type OrderStatus = 'pending' | 'in-production' | 'completed' | 'cancelled';
-
-interface Order {
-  id: string;
-  orderNumber: string;
-  customer: string;
-  customerPhone: string;
-  items: string;
-  itemCount: number;
-  amount: number;
-  status: OrderStatus;
-  date: string;
-  deliveryDate: string;
-  karigar?: string;
-}
+import { useState, useEffect } from 'react';
+import { Plus, Search, Filter, Calendar, User, Package, IndianRupee, Clock, CheckCircle2, XCircle, ArrowRight, Loader2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { getOrders } from '../../services/orderService';
+import { Order as APIOrder } from '../../types'; // Adjust path if needed
+import { formatIndianRupees } from '../../shared/utils/formatters';
 
 export function Orders() {
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const navigate = useNavigate();
+  const [orders, setOrders] = useState<APIOrder[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterStatus, setFilterStatus] = useState<OrderStatus | 'all'>('all');
+  const [filterStatus, setFilterStatus] = useState<string>('all');
 
-  const orders: Order[] = [
-    {
-      id: '1',
-      orderNumber: 'ORD-2026-0143',
-      customer: 'Rajesh Kumar',
-      customerPhone: '+91 98765 43210',
-      items: 'Gold Ring Set',
-      itemCount: 2,
-      amount: 45000,
-      status: 'pending',
-      date: '5 Feb 2026',
-      deliveryDate: '15 Feb 2026',
-    },
-    {
-      id: '2',
-      orderNumber: 'ORD-2026-0142',
-      customer: 'Priya Sharma',
-      customerPhone: '+91 98765 43211',
-      items: 'Silver Anklet',
-      itemCount: 1,
-      amount: 12500,
-      status: 'completed',
-      date: '5 Feb 2026',
-      deliveryDate: '8 Feb 2026',
-    },
-    {
-      id: '3',
-      orderNumber: 'ORD-2026-0141',
-      customer: 'Amit Patel',
-      customerPhone: '+91 98765 43212',
-      items: 'Gold Chain 22K',
-      itemCount: 1,
-      amount: 125000,
-      status: 'in-production',
-      date: '4 Feb 2026',
-      deliveryDate: '20 Feb 2026',
-      karigar: 'Ramesh',
-    },
-    {
-      id: '4',
-      orderNumber: 'ORD-2026-0140',
-      customer: 'Sneha Reddy',
-      customerPhone: '+91 98765 43213',
-      items: 'Diamond Earrings',
-      itemCount: 1,
-      amount: 85000,
-      status: 'completed',
-      date: '4 Feb 2026',
-      deliveryDate: '10 Feb 2026',
-    },
-    {
-      id: '5',
-      orderNumber: 'ORD-2026-0139',
-      customer: 'Vikram Singh',
-      customerPhone: '+91 98765 43214',
-      items: 'Gold Bangles Set',
-      itemCount: 6,
-      amount: 180000,
-      status: 'in-production',
-      date: '3 Feb 2026',
-      deliveryDate: '18 Feb 2026',
-      karigar: 'Suresh',
-    },
-    {
-      id: '6',
-      orderNumber: 'ORD-2026-0138',
-      customer: 'Meera Joshi',
-      customerPhone: '+91 98765 43215',
-      items: 'Silver Payal',
-      itemCount: 2,
-      amount: 8500,
-      status: 'cancelled',
-      date: '3 Feb 2026',
-      deliveryDate: '12 Feb 2026',
-    },
-  ];
+  useEffect(() => {
+    loadOrders();
+  }, []);
 
-  const getStatusConfig = (status: OrderStatus) => {
-    switch (status) {
+  const loadOrders = async () => {
+    try {
+      const data = await getOrders();
+      setOrders(data);
+    } catch (error) {
+      console.error('Failed to load orders', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusConfig = (status: string) => {
+    const s = status.toLowerCase();
+    switch (s) {
       case 'completed':
-        return {
-          label: 'Completed',
-          bgColor: 'bg-green-100',
-          textColor: 'text-green-700',
-          icon: CheckCircle2,
-        };
+        return { label: 'Completed', bgColor: 'bg-emerald-50', textColor: 'text-emerald-700', icon: CheckCircle2 };
       case 'pending':
-        return {
-          label: 'Pending',
-          bgColor: 'bg-orange-100',
-          textColor: 'text-orange-700',
-          icon: Clock,
-        };
+        return { label: 'Pending', bgColor: 'bg-amber-50', textColor: 'text-amber-700', icon: Clock };
       case 'in-production':
-        return {
-          label: 'In Production',
-          bgColor: 'bg-blue-100',
-          textColor: 'text-blue-700',
-          icon: Package,
-        };
+      case 'in production':
+        return { label: 'In Production', bgColor: 'bg-indigo-50', textColor: 'text-indigo-700', icon: Package };
       case 'cancelled':
-        return {
-          label: 'Cancelled',
-          bgColor: 'bg-red-100',
-          textColor: 'text-red-700',
-          icon: XCircle,
-        };
+        return { label: 'Cancelled', bgColor: 'bg-rose-50', textColor: 'text-rose-700', icon: XCircle };
+      default:
+        return { label: status, bgColor: 'bg-gray-50', textColor: 'text-gray-600', icon: Package };
     }
   };
 
   const filteredOrders = orders.filter((order) => {
     const matchesSearch =
-      order.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.orderNumber.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter = filterStatus === 'all' || order.status === filterStatus;
+      order.customer_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(order.order_number).includes(searchQuery);
+    const matchesFilter = filterStatus === 'all' || order.status.toLowerCase() === filterStatus.toLowerCase();
     return matchesSearch && matchesFilter;
   });
 
   const statusCounts = {
     all: orders.length,
-    pending: orders.filter((o) => o.status === 'pending').length,
-    'in-production': orders.filter((o) => o.status === 'in-production').length,
-    completed: orders.filter((o) => o.status === 'completed').length,
-    cancelled: orders.filter((o) => o.status === 'cancelled').length,
+    pending: orders.filter((o) => o.status.toLowerCase() === 'pending').length,
+    'in-production': orders.filter((o) => o.status.toLowerCase() === 'in-production').length,
+    completed: orders.filter((o) => o.status.toLowerCase() === 'completed').length,
+    cancelled: orders.filter((o) => o.status.toLowerCase() === 'cancelled').length,
   };
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-4 space-y-4 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Orders</h2>
-          <p className="text-sm text-gray-600 mt-1">
+          <h2 className="text-xl font-bold text-gray-900">Orders</h2>
+          <p className="text-xs text-gray-500 mt-0.5">
             Manage customer orders and track production
           </p>
         </div>
+        <Link
+          to="/orders/create"
+          className="hidden lg:flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition shadow-sm text-sm font-bold"
+        >
+          <Plus className="w-4 h-4" /> New Order
+        </Link>
       </div>
 
       {/* Search and Filters */}
@@ -181,18 +98,15 @@ export function Orders() {
               <button
                 key={status}
                 onClick={() => setFilterStatus(status)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-                  filterStatus === status
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-                }`}
+                className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${filterStatus === status
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-white text-gray-500 border border-gray-200 hover:bg-gray-50'
+                  }`}
               >
-                {status === 'all'
-                  ? 'All'
-                  : status === 'in-production'
-                  ? 'In Production'
-                  : status.charAt(0).toUpperCase() + status.slice(1)}{' '}
-                ({statusCounts[status]})
+                {status === 'all' ? 'All' : status.replace('-', ' ')}
+                <span className={`ml-2 px-1.5 py-0.5 rounded-md text-[9px] ${filterStatus === status ? 'bg-indigo-500 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                  {statusCounts[status] || 0}
+                </span>
               </button>
             )
           )}
@@ -201,112 +115,115 @@ export function Orders() {
 
       {/* Orders List */}
       <div className="space-y-3">
-        {filteredOrders.map((order) => {
-          const statusConfig = getStatusConfig(order.status);
-          const StatusIcon = statusConfig.icon;
+        {loading ? (
+          <div className="text-center py-10 text-gray-500 flex flex-col items-center">
+            <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mb-2" />
+            <p>Loading orders...</p>
+          </div>
+        ) : (
+          filteredOrders
+            .sort((a, b) => new Date(b.order_date).getTime() - new Date(a.order_date).getTime()) // Sort Newest First
+            .map((order) => {
+              const statusConfig = getStatusConfig(order.status);
+              const StatusIcon = statusConfig.icon;
 
-          return (
-            <div
-              key={order.id}
-              className="bg-white rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
-            >
-              {/* Order Header */}
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-semibold text-gray-900">
-                      {order.orderNumber}
-                    </h3>
-                    <span
-                      className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusConfig.bgColor} ${statusConfig.textColor} flex items-center gap-1`}
-                    >
-                      <StatusIcon className="w-3 h-3" />
-                      {statusConfig.label}
-                    </span>
+              // Derive display data
+              const itemsSummary = order.items && order.items.length > 0
+                ? order.items.map((i: any) => i.description).join(', ')
+                : 'No items';
+              const itemCount = order.items ? order.items.length : 0;
+
+              return (
+                <div
+                  key={order.id}
+                  className="bg-white rounded-xl border border-gray-100 p-5 hover:shadow-md transition-all cursor-pointer group hover:border-indigo-100"
+                  onClick={() => navigate(`/orders/${order.id}`)}
+                >
+                  {/* Order Header */}
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-3 mb-1.5">
+                        <h3 className="font-bold text-gray-900 text-sm tracking-tight flex items-center gap-2">
+                          #{order.order_number}
+                        </h3>
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-tight ${statusConfig.bgColor} ${statusConfig.textColor} flex items-center gap-1 border border-transparent`}
+                        >
+                          {statusConfig.label}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">{new Date(order.order_date).toLocaleDateString()}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-base font-bold text-gray-900">
+                        ₹{formatIndianRupees(order.total_amount)}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-sm text-gray-600">{order.date}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-lg font-bold text-gray-900">
-                    ₹{order.amount.toLocaleString('en-IN')}
-                  </p>
-                </div>
-              </div>
 
-              {/* Order Details */}
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm">
-                  <User className="w-4 h-4 text-gray-400" />
-                  <span className="text-gray-900">{order.customer}</span>
-                  <span className="text-gray-500">•</span>
-                  <span className="text-gray-600">{order.customerPhone}</span>
-                </div>
+                  {/* Order Details */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-sm">
+                      <User className="w-4 h-4 text-gray-400" />
+                      <span className="text-gray-900">{order.customer_name}</span>
+                    </div>
 
-                <div className="flex items-center gap-2 text-sm">
-                  <Package className="w-4 h-4 text-gray-400" />
-                  <span className="text-gray-700">
-                    {order.items} ({order.itemCount}{' '}
-                    {order.itemCount === 1 ? 'item' : 'items'})
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 text-sm">
-                  <Calendar className="w-4 h-4 text-gray-400" />
-                  <span className="text-gray-600">
-                    Delivery: {order.deliveryDate}
-                  </span>
-                </div>
-
-                {order.karigar && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <div className="w-4 h-4 rounded-full bg-indigo-100 flex items-center justify-center">
-                      <span className="text-xs text-indigo-600 font-semibold">
-                        K
+                    <div className="flex items-center gap-2 text-sm">
+                      <Package className="w-4 h-4 text-gray-400" />
+                      <span className="text-gray-700 truncate">
+                        {itemsSummary} ({itemCount} items)
                       </span>
                     </div>
-                    <span className="text-gray-700">
-                      Assigned to: {order.karigar}
-                    </span>
+
+                    {/* Material Type Badge */}
+                    <div className="flex items-center gap-2 pt-2">
+                      <span className={`text-[9px] px-2 py-0.5 rounded-md font-bold uppercase tracking-wider border ${order.material_type === 'OWN'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                        : 'bg-indigo-50 text-indigo-700 border-indigo-100'
+                        }`}>
+                        {order.material_type === 'OWN' ? 'Own Material' : 'Client Material'}
+                      </span>
+                    </div>
                   </div>
-                )}
-              </div>
 
-              {/* Actions */}
-              <div className="mt-4 flex gap-2">
-                <button className="flex-1 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
-                  View Details
-                </button>
-                <button className="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50">
-                  Print
-                </button>
-              </div>
+                  {/* Actions */}
+                  <div className="mt-4 flex gap-2">
+                    <button className="flex-1 px-4 py-2 bg-gray-50 text-gray-500 text-[11px] font-bold uppercase tracking-widest rounded-lg group-hover:bg-indigo-600 group-hover:text-white transition-all flex items-center justify-center gap-2">
+                      View details <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+        )}
+
+        {!loading && filteredOrders.length === 0 && (
+          <div className="bg-white rounded-lg border border-gray-200 p-12 text-center flex flex-col items-center">
+            <div className="bg-gray-100 p-4 rounded-full mb-4">
+              <Search className="w-8 h-8 text-gray-400" />
             </div>
-          );
-        })}
-
-        {filteredOrders.length === 0 && (
-          <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
-            <Package className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-            <p className="text-gray-600">No orders found</p>
-            <p className="text-sm text-gray-500 mt-1">
-              Try adjusting your search or filter
+            <h3 className="text-lg font-medium text-gray-900 mb-1">No orders found</h3>
+            <p className="text-gray-500 mb-6">
+              {searchQuery ? `No matches for "${searchQuery}"` : "Get started by creating your first order."}
             </p>
+            {/* Only show Create button if not searching, or always? Always is fine, allows exit from loop */}
+            <Link
+              to="/orders/create"
+              className="inline-flex items-center gap-2 bg-indigo-600 text-white px-6 py-2.5 rounded-lg hover:bg-indigo-700 transition-colors font-medium shadow-sm"
+            >
+              <Plus className="w-5 h-5" /> Create New Order
+            </Link>
           </div>
         )}
       </div>
 
-      {/* Floating Action Button */}
-      <button
-        onClick={() => setShowCreateModal(true)}
-        className="fixed bottom-24 right-6 lg:bottom-8 w-14 h-14 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 flex items-center justify-center z-20"
+      {/* Floating Action Button (Mobile) */}
+      <Link
+        to="/orders/create"
+        className="fixed bottom-24 right-6 lg:hidden w-14 h-14 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 flex items-center justify-center z-20"
       >
         <Plus className="w-6 h-6" />
-      </button>
-
-      {/* Create Order Modal */}
-      {showCreateModal && (
-        <CreateOrderModal onClose={() => setShowCreateModal(false)} />
-      )}
-    </div>
+      </Link>
+    </div >
   );
 }

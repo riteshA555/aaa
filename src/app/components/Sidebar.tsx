@@ -13,6 +13,7 @@ import {
   Building2,
   Settings,
 } from 'lucide-react';
+import { NavLink } from 'react-router-dom';
 
 interface SidebarProps {
   currentPage: string;
@@ -24,45 +25,45 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
     {
       title: 'Main',
       items: [
-        { id: 'dashboard', label: 'Dashboard', icon: Home },
+        { id: 'dashboard', path: '/', label: 'Dashboard', icon: Home },
       ],
     },
     {
       title: 'Orders & Sales',
       items: [
-        { id: 'orders', label: 'Orders', icon: ShoppingBag },
+        { id: 'orders', path: '/orders', label: 'Orders', icon: ShoppingBag },
       ],
     },
     {
       title: 'Inventory & Production',
       items: [
-        { id: 'stock', label: 'Stock Management', icon: Package },
-        { id: 'catalog', label: 'Unified Catalog', icon: Gem },
-        { id: 'karigar', label: 'Karigar Master', icon: Users },
-        { id: 'settlement', label: 'Karigar Settlement', icon: Coins },
-        { id: 'rates', label: 'Silver Rates', icon: TrendingUp },
+        { id: 'stock', path: '/stock', label: 'Stock Management', icon: Package },
+        { id: 'catalog', path: '/catalog', label: 'Unified Catalog', icon: Gem },
+        { id: 'karigar', path: '/karigar', label: 'Artisan Portal', icon: Users },
+        { id: 'settlement', path: '/settlement', label: 'Artisan Settlement', icon: Coins },
+        { id: 'rates', path: '/rates', label: 'Market Terminal', icon: TrendingUp, live: true },
       ],
     },
     {
       title: 'Accounting & Finance',
       items: [
-        { id: 'accounting', label: 'Accounting Dashboard', icon: Calculator },
-        { id: 'expenses', label: 'Expense Manager', icon: Receipt },
-        { id: 'ledger', label: 'Ledger', icon: FileText },
-        { id: 'gst-reports', label: 'GST Reports', icon: FileText },
+        { id: 'accounting', path: '/accounting', label: 'Accounting Dashboard', icon: Calculator },
+        { id: 'expenses', path: '/expenses', label: 'Expense Manager', icon: Receipt },
+        { id: 'ledger', path: '/ledger', label: 'Ledger', icon: FileText },
+        { id: 'gst-reports', path: '/gst-reports', label: 'GST Reports', icon: FileText },
       ],
     },
     {
       title: 'Contacts',
       items: [
-        { id: 'customers', label: 'Customers', icon: UserCircle },
-        { id: 'vendors', label: 'Vendors', icon: Building2 },
+        { id: 'customers', path: '/customers', label: 'Customers', icon: UserCircle },
+        { id: 'vendors', path: '/vendors', label: 'Vendors', icon: Building2 },
       ],
     },
     {
       title: 'System',
       items: [
-        { id: 'settings', label: 'Settings', icon: Settings },
+        { id: 'settings', path: '/settings', label: 'Settings', icon: Settings },
       ],
     },
   ];
@@ -77,21 +78,26 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
           <div className="space-y-1">
             {section.items.map((item) => {
               const Icon = item.icon;
-              const isActive = currentPage === item.id;
-              
+
               return (
-                <button
+                <NavLink
                   key={item.id}
-                  onClick={() => onNavigate(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-indigo-50 text-indigo-700'
-                      : 'text-gray-700 hover:bg-gray-100'
-                  }`}
+                  to={item.path}
+                  onClick={() => onNavigate(item.path)}
+                  className={({ isActive }) => `w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-gray-700 hover:bg-gray-100'
+                    }`}
                 >
                   <Icon className="w-5 h-5" />
-                  <span>{item.label}</span>
-                </button>
+                  <span className="flex-1">{item.label}</span>
+                  {(item as any).live && (
+                    <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500 text-[8px] font-black text-white uppercase tracking-tighter animate-pulse">
+                      <div className="w-1 h-1 rounded-full bg-white transition-opacity" />
+                      Live
+                    </span>
+                  )}
+                </NavLink>
               );
             })}
           </div>

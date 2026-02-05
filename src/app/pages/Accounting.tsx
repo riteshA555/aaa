@@ -1,269 +1,210 @@
-import { TrendingUp, TrendingDown, DollarSign, CreditCard, Wallet, PiggyBank } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Calendar, TrendingUp, TrendingDown, PieChart, ArrowUpRight, ArrowDownRight, Loader2, DollarSign, Filter } from 'lucide-react';
+import { getPLReport, PLData } from '../../services/accountingService';
+import { formatIndianRupees } from '../../shared/utils/formatters';
+
+type FilterType = 'THIS_MONTH' | 'LAST_MONTH' | 'ALL';
 
 export function Accounting() {
-  const financialSummary = {
-    totalRevenue: 3245000,
-    totalExpenses: 1842000,
-    netProfit: 1403000,
-    cashInHand: 450000,
-    bankBalance: 2100000,
-    pendingReceivables: 825000,
+  const [data, setData] = useState<PLData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState<FilterType>('THIS_MONTH');
+
+  useEffect(() => {
+    loadData();
+  }, [filter]); // Reload when filter changes
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      let start, end;
+      const now = new Date();
+
+      if (filter === 'THIS_MONTH') {
+        start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+        end = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+      } else if (filter === 'LAST_MONTH') {
+        start = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().split('T')[0];
+        end = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().split('T')[0];
+      }
+
+      const report = await getPLReport(start, end);
+      setData(report);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const recentTransactions = [
-    {
-      id: '1',
-      type: 'income',
-      description: 'Order Payment - ORD-2026-0143',
-      amount: 45000,
-      date: '5 Feb 2026',
-      category: 'Sales',
-    },
-    {
-      id: '2',
-      type: 'expense',
-      description: 'Gold Purchase - 50g',
-      amount: 314000,
-      date: '5 Feb 2026',
-      category: 'Inventory',
-    },
-    {
-      id: '3',
-      type: 'income',
-      description: 'Order Payment - ORD-2026-0142',
-      amount: 12500,
-      date: '5 Feb 2026',
-      category: 'Sales',
-    },
-    {
-      id: '4',
-      type: 'expense',
-      description: 'Karigar Payment - Ramesh',
-      amount: 8500,
-      date: '4 Feb 2026',
-      category: 'Labor',
-    },
-    {
-      id: '5',
-      type: 'expense',
-      description: 'Shop Rent',
-      amount: 35000,
-      date: '4 Feb 2026',
-      category: 'Operating',
-    },
-  ];
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="animate-spin w-8 h-8 text-indigo-600" />
+      </div>
+    );
+  }
 
-  const monthlyData = [
-    { month: 'Jan', revenue: 2850000, expenses: 1650000 },
-    { month: 'Feb', revenue: 3245000, expenses: 1842000 },
-  ];
+  if (error) {
+    return (
+      <div className="p-8 text-center text-red-500">
+        Error loading financial data: {error}
+      </div>
+    );
+  }
+
+  if (!data) return null;
 
   return (
-    <div className="p-4 space-y-6">
+    <div className="p-4 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold text-gray-900">Accounting Dashboard</h2>
-        <p className="text-sm text-gray-600 mt-1">
-          Financial overview and transactions
-        </p>
-      </div>
-
-      {/* Financial Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
-          <div className="flex items-start justify-between mb-2">
-            <div>
-              <p className="text-sm text-gray-600">Total Revenue</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">
-                ₹{(financialSummary.totalRevenue / 100000).toFixed(2)}L
-              </p>
-            </div>
-            <div className="bg-green-50 p-3 rounded-lg">
-              <TrendingUp className="w-6 h-6 text-green-600" />
-            </div>
+        <div className="flex justify-between items-start md:items-center mb-2">
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Financial Dashboard</h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Profit & Loss Overview
+            </p>
           </div>
-          <p className="text-xs text-gray-600">This month</p>
-        </div>
 
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
-          <div className="flex items-start justify-between mb-2">
-            <div>
-              <p className="text-sm text-gray-600">Total Expenses</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">
-                ₹{(financialSummary.totalExpenses / 100000).toFixed(2)}L
-              </p>
-            </div>
-            <div className="bg-red-50 p-3 rounded-lg">
-              <TrendingDown className="w-6 h-6 text-red-600" />
-            </div>
+          <div className="flex bg-gray-100 p-1 rounded-lg">
+            <button
+              onClick={() => setFilter('THIS_MONTH')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${filter === 'THIS_MONTH' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+            >
+              This Month
+            </button>
+            <button
+              onClick={() => setFilter('LAST_MONTH')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${filter === 'LAST_MONTH' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+            >
+              Last Month
+            </button>
+            <button
+              onClick={() => setFilter('ALL')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${filter === 'ALL' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+            >
+              All Time
+            </button>
           </div>
-          <p className="text-xs text-gray-600">This month</p>
-        </div>
-
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
-          <div className="flex items-start justify-between mb-2">
-            <div>
-              <p className="text-sm text-gray-600">Net Profit</p>
-              <p className="text-2xl font-bold text-green-600 mt-1">
-                ₹{(financialSummary.netProfit / 100000).toFixed(2)}L
-              </p>
-            </div>
-            <div className="bg-indigo-50 p-3 rounded-lg">
-              <DollarSign className="w-6 h-6 text-indigo-600" />
-            </div>
-          </div>
-          <p className="text-xs text-gray-600">This month</p>
-        </div>
-
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
-          <div className="flex items-start justify-between mb-2">
-            <div>
-              <p className="text-sm text-gray-600">Cash in Hand</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">
-                ₹{(financialSummary.cashInHand / 1000).toFixed(0)}k
-              </p>
-            </div>
-            <div className="bg-purple-50 p-3 rounded-lg">
-              <Wallet className="w-6 h-6 text-purple-600" />
-            </div>
-          </div>
-          <p className="text-xs text-gray-600">Available balance</p>
-        </div>
-
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
-          <div className="flex items-start justify-between mb-2">
-            <div>
-              <p className="text-sm text-gray-600">Bank Balance</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">
-                ₹{(financialSummary.bankBalance / 100000).toFixed(2)}L
-              </p>
-            </div>
-            <div className="bg-blue-50 p-3 rounded-lg">
-              <CreditCard className="w-6 h-6 text-blue-600" />
-            </div>
-          </div>
-          <p className="text-xs text-gray-600">Current account</p>
-        </div>
-
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
-          <div className="flex items-start justify-between mb-2">
-            <div>
-              <p className="text-sm text-gray-600">Pending Receivables</p>
-              <p className="text-2xl font-bold text-orange-600 mt-1">
-                ₹{(financialSummary.pendingReceivables / 1000).toFixed(0)}k
-              </p>
-            </div>
-            <div className="bg-orange-50 p-3 rounded-lg">
-              <PiggyBank className="w-6 h-6 text-orange-600" />
-            </div>
-          </div>
-          <p className="text-xs text-gray-600">To be collected</p>
         </div>
       </div>
 
-      {/* Monthly Comparison */}
-      <div className="bg-white rounded-lg border border-gray-200 p-4">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          Monthly Comparison
-        </h3>
-        <div className="space-y-4">
-          {monthlyData.map((data) => {
-            const profit = data.revenue - data.expenses;
-            const profitMargin = ((profit / data.revenue) * 100).toFixed(1);
-
-            return (
-              <div key={data.month}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-gray-900">
-                    {data.month} 2026
-                  </span>
-                  <span className="text-sm font-semibold text-gray-900">
-                    ₹{(profit / 100000).toFixed(2)}L ({profitMargin}% margin)
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-600 w-20">Revenue</span>
-                    <div className="flex-1 bg-gray-200 rounded-full h-2">
-                      <div
-                        className="bg-green-500 h-2 rounded-full"
-                        style={{ width: '100%' }}
-                      />
-                    </div>
-                    <span className="text-xs font-medium text-gray-900 w-24 text-right">
-                      ₹{(data.revenue / 100000).toFixed(2)}L
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-600 w-20">Expenses</span>
-                    <div className="flex-1 bg-gray-200 rounded-full h-2">
-                      <div
-                        className="bg-red-500 h-2 rounded-full"
-                        style={{
-                          width: `${(data.expenses / data.revenue) * 100}%`,
-                        }}
-                      />
-                    </div>
-                    <span className="text-xs font-medium text-gray-900 w-24 text-right">
-                      ₹{(data.expenses / 100000).toFixed(2)}L
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <AccSummaryCard
+          title="Gross Income"
+          value={data.jobWorkIncome + data.productSalesIncome}
+          icon={<TrendingUp className="w-5 h-5" />}
+          color="emerald"
+          subTitle="Sales & Services"
+        />
+        <AccSummaryCard
+          title="Total Expenses"
+          value={data.totalExpenses}
+          icon={<TrendingDown className="w-5 h-5" />}
+          color="rose"
+          subTitle="Operational & Labour"
+        />
+        <AccSummaryCard
+          title="Net Profit"
+          value={data.netProfit}
+          icon={<PieChart className="w-5 h-5" />}
+          color="indigo"
+          subTitle="Final Earnings"
+        />
       </div>
 
-      {/* Recent Transactions */}
-      <div className="bg-white rounded-lg border border-gray-200">
-        <div className="p-4 border-b border-gray-200 flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-gray-900">
-            Recent Transactions
-          </h3>
-          <button className="text-sm text-indigo-600 font-medium hover:text-indigo-700">
-            View All
-          </button>
+      {/* Breakdown Section */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+          <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Income & Expense Breakdown</h3>
         </div>
-        <div className="divide-y divide-gray-200">
-          {recentTransactions.map((transaction) => (
-            <div key={transaction.id} className="p-4 flex items-center gap-4">
-              <div
-                className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                  transaction.type === 'income'
-                    ? 'bg-green-100'
-                    : 'bg-red-100'
-                }`}
-              >
-                {transaction.type === 'income' ? (
-                  <TrendingUp className="w-5 h-5 text-green-600" />
-                ) : (
-                  <TrendingDown className="w-5 h-5 text-red-600" />
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-gray-900 truncate">
-                  {transaction.description}
-                </p>
-                <p className="text-sm text-gray-600">{transaction.category}</p>
+        <div className="p-6">
+          <div className="space-y-3">
+            <BreakdownRow
+              label="Job Work / Service Income"
+              value={data.jobWorkIncome}
+              type="income"
+            />
+            <BreakdownRow
+              label="Product Sales Income"
+              value={data.productSalesIncome}
+              type="income"
+            />
+            <div className="border-t border-gray-50 my-4"></div>
+            <BreakdownRow
+              label="Karigar Payments (Labour)"
+              value={data.karigarExpenses}
+              type="expense"
+            />
+            <BreakdownRow
+              label="General Operating Expenses"
+              value={data.generalExpenses}
+              type="expense"
+            />
+
+            <div className="border-t border-gray-100 mt-6 pt-6 flex justify-between items-center">
+              <div>
+                <span className="text-xs font-bold text-gray-400 uppercase tracking-widest block mb-1">Net Statement</span>
+                <span className="text-sm font-bold text-gray-900">Cumulative Profit</span>
               </div>
               <div className="text-right">
-                <p
-                  className={`text-lg font-bold ${
-                    transaction.type === 'income'
-                      ? 'text-green-600'
-                      : 'text-red-600'
-                  }`}
-                >
-                  {transaction.type === 'income' ? '+' : '-'}₹
-                  {transaction.amount.toLocaleString('en-IN')}
-                </p>
-                <p className="text-xs text-gray-500">{transaction.date}</p>
+                <span className={`text-2xl font-bold tracking-tight ${data.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  ₹{formatIndianRupees(data.netProfit)}
+                </span>
+                <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">Post-expenses</div>
               </div>
             </div>
-          ))}
+          </div>
         </div>
       </div>
+
+      <div className="text-xs text-center text-gray-400 italic mt-4">
+        * GST collected is not included in Profit calculation.
+      </div>
+    </div>
+  );
+}
+
+function AccSummaryCard({ title, value, icon, color, subTitle }: any) {
+  const colorMap: any = {
+    indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600' },
+    emerald: { bg: 'bg-emerald-50', text: 'text-emerald-600' },
+    rose: { bg: 'bg-rose-50', text: 'text-rose-600' }
+  };
+  const c = colorMap[color] || colorMap.indigo;
+
+  return (
+    <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm group hover:shadow-md transition-all">
+      <div className="flex justify-between items-start mb-4">
+        <div className={`p-2.5 rounded-lg ${c.bg} ${c.text}`}>
+          {icon}
+        </div>
+      </div>
+      <div>
+        <div className="text-gray-400 text-[10px] font-bold uppercase tracking-widest mb-1">{title}</div>
+        <div className="text-xl font-bold text-gray-900 leading-none mb-1">₹{formatIndianRupees(value)}</div>
+        <div className="text-[11px] text-gray-500 font-medium">{subTitle}</div>
+      </div>
+    </div>
+  );
+}
+
+function BreakdownRow({ label, value, type }: any) {
+  const isIncome = type === 'income';
+  return (
+    <div className="flex justify-between items-center py-2 group">
+      <div className="flex items-center gap-3">
+        <div className={`p-1.5 rounded-full ${isIncome ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+          {isIncome ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+        </div>
+        <span className="text-sm font-bold text-gray-700">{label}</span>
+      </div>
+      <span className={`text-sm font-bold ${isIncome ? 'text-gray-900' : 'text-gray-500'}`}>
+        {isIncome ? '+' : '-'} ₹{formatIndianRupees(value)}
+      </span>
     </div>
   );
 }
