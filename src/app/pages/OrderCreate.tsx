@@ -29,6 +29,8 @@ type FormValues = {
         unit: string
         rate: number
         product_id?: string
+        service_id?: string
+        item_type?: 'PRODUCT' | 'SERVICE'
         weight?: number
         wastage_percent?: number
         labour_cost?: number
@@ -76,6 +78,8 @@ export function CreateOrder() {
         unit: string
         rate: number
         product_id?: string
+        service_id?: string
+        item_type: 'PRODUCT' | 'SERVICE'
         weight?: number
         wastage_percent?: number
         labour_cost?: number
@@ -83,7 +87,7 @@ export function CreateOrder() {
         karigar_id?: string
         karigar_rate?: number
         karigar_quantity?: number
-    }>({ description: '', quantity: 0, unit: 'KG', rate: 0 })
+    }>({ description: '', quantity: 0, unit: 'KG', rate: 0, item_type: 'PRODUCT' })
 
     const [draftError, setDraftError] = useState('')
 
@@ -194,7 +198,7 @@ export function CreateOrder() {
         if (materialType === 'CLIENT') setValue('gst_enabled', false)
         else if (materialType === 'OWN') setValue('gst_enabled', true)
 
-        setDraftItem({ description: '', quantity: 0, unit: 'KG', rate: 0 })
+        setDraftItem({ description: '', quantity: 0, unit: 'KG', rate: 0, item_type: 'PRODUCT' })
         setDraftError('')
         setKarigarSplits([])
     }, [materialType, setValue])
@@ -203,6 +207,21 @@ export function CreateOrder() {
     const handleDraftItemChange = (field: string, value: any) => {
         setDraftItem(prev => ({ ...prev, [field]: value }))
         setDraftError('')
+
+        // Mode Switch Reset
+        if (field === 'item_type') {
+            setDraftItem(prev => ({
+                ...prev,
+                [field]: value,
+                // Reset item specific fields
+                product_id: undefined,
+                service_id: undefined,
+                description: '',
+                unit: value === 'SERVICE' ? 'Piece' : 'Piece', // Default unit
+                rate: 0
+            }))
+            return
+        }
 
         // Auto-fill logic
         if (field === 'description' && materialType === 'CLIENT') {
@@ -213,7 +232,24 @@ export function CreateOrder() {
                     description: jw.name,
                     unit: jw.unit,
                     rate: jw.default_rate,
-                    product_id: undefined
+                    product_id: undefined,
+                    item_type: 'SERVICE'
+                }))
+            }
+        }
+
+        // SERVICE SELECTION (In OWN Mode)
+        if (field === 'service_id' && materialType === 'OWN') {
+            const jw = jobWorkItems.find(j => j.id === value)
+            if (jw) {
+                setDraftItem(prev => ({
+                    ...prev,
+                    service_id: jw.id,
+                    description: jw.name,
+                    unit: jw.unit,
+                    rate: jw.default_rate,
+                    product_id: undefined,
+                    item_type: 'SERVICE'
                 }))
             }
         }
@@ -236,12 +272,14 @@ export function CreateOrder() {
                 setDraftItem(prev => ({
                     ...prev,
                     product_id: prod.id,
+                    service_id: undefined,
                     description: prod.name,
                     unit: 'Piece',
                     rate: estimatedPrice, // Set autofetched price as default rate
                     weight: prod.default_weight,
                     wastage_percent: prod.wastage_percent,
-                    labour_cost: prod.labour_cost
+                    labour_cost: prod.labour_cost,
+                    item_type: 'PRODUCT'
                 }))
             }
         }
@@ -257,7 +295,8 @@ export function CreateOrder() {
 
     // LIVE VALIDATION HELPER
     const getStockStatus = () => {
-        if (materialType !== 'OWN' || !draftItem.product_id) return null
+        // Skip stock check for Services
+        if (materialType !== 'OWN' || !draftItem.product_id || draftItem.item_type === 'SERVICE') return null
         const prod = products.find(p => p.id === draftItem.product_id)
         if (!prod) return null
 
@@ -279,11 +318,16 @@ export function CreateOrder() {
         setDraftError('')
 
         if (materialType === 'CLIENT' && !draftItem.description) return setDraftError('Please select a Job Work Item.')
-        if (materialType === 'OWN' && !draftItem.product_id) return setDraftError('Please select a Product.')
+        // In OWN mode: Check Product OR Service selection logic
+        if (materialType === 'OWN') {
+            if (draftItem.item_type === 'PRODUCT' && !draftItem.product_id) return setDraftError('Please select a Product.')
+            if (draftItem.item_type === 'SERVICE' && !draftItem.service_id) return setDraftError('Please select a Service.')
+        }
+
         if (Number(draftItem.quantity) <= 0) return setDraftError('Quantity must be greater than zero.')
 
-        // Stock Check (OWN only) - double check
-        if (materialType === 'OWN' && draftItem.product_id) {
+        // Stock Check (OWN only + PRODUCT only)
+        if (materialType === 'OWN' && draftItem.item_type === 'PRODUCT' && draftItem.product_id) {
             const prod = products.find(p => p.id === draftItem.product_id)
             if (prod && Number(draftItem.quantity) > prod.current_stock) {
                 return setDraftError(`Insufficient Stock! Available: ${prod.current_stock}`)
@@ -321,8 +365,8 @@ export function CreateOrder() {
         }
 
         const resetBase = materialType === 'CLIENT'
-            ? { description: '', quantity: 0, unit: 'KG', rate: 0 }
-            : { description: '', quantity: 0, unit: 'Piece', rate: 0, product_id: undefined }
+            ? { description: '', quantity: 0, unit: 'KG', rate: 0, item_type: 'SERVICE' as const }
+            : { description: '', quantity: 0, unit: 'Piece', rate: 0, product_id: undefined, service_id: undefined, item_type: 'PRODUCT' as const }
         setDraftItem(resetBase)
         setKarigarSplits([])
 
@@ -589,20 +633,53 @@ export function CreateOrder() {
                             {/* SELECTOR */}
                             <div>
                                 <label className="block font-semibold text-sm mb-2 text-gray-600">
-                                    {materialType === 'CLIENT' ? 'Select Job Work Service' : 'Select Product (From Stock)'}
+                                    {materialType === 'CLIENT' ? 'Select Job Work Service' : 'Select Item (Product or Service)'}
                                 </label>
-                                <select
-                                    id="item-select-input"
-                                    value={materialType === 'CLIENT' ? draftItem.description : (draftItem.product_id || '')}
-                                    onChange={(e) => handleDraftItemChange(materialType === 'CLIENT' ? 'description' : 'product_id', e.target.value)}
-                                    className="w-full p-3.5 rounded-lg border-2 border-gray-200 text-base bg-white focus:border-indigo-500 focus:ring-0 transition-colors"
-                                >
-                                    <option value="">-- Select Item --</option>
-                                    {materialType === 'CLIENT'
-                                        ? jobWorkItems.map(j => <option key={j.id} value={j.name}>{j.name} (Service) - ₹{j.default_rate}</option>)
-                                        : products.map(p => <option key={p.id} value={p.id} disabled={p.current_stock <= 0}>{p.name} - Stock: {p.current_stock}{p.current_stock <= 0 ? ' (OUT)' : ''}</option>)
-                                    }
-                                </select>
+
+                                <div className="flex gap-2">
+                                    {/* ITEM TYPE DROPDOWN (Only for OWN Material) */}
+                                    {materialType === 'OWN' && (
+                                        <select
+                                            value={draftItem.item_type}
+                                            onChange={(e) => handleDraftItemChange('item_type', e.target.value)}
+                                            className="w-1/3 p-3.5 rounded-lg border-2 border-gray-200 text-base bg-gray-50 font-semibold text-gray-700 focus:border-indigo-500 transition-colors"
+                                        >
+                                            <option value="PRODUCT">Product</option>
+                                            <option value="SERVICE">Service</option>
+                                        </select>
+                                    )}
+
+                                    {/* ITEM DROPDOWN */}
+                                    <select
+                                        id="item-select-input"
+                                        value={
+                                            materialType === 'CLIENT' ? draftItem.description :
+                                                (draftItem.item_type === 'PRODUCT' ? (draftItem.product_id || '') : (draftItem.service_id || ''))
+                                        }
+                                        onChange={(e) => handleDraftItemChange(
+                                            materialType === 'CLIENT' ? 'description' :
+                                                (draftItem.item_type === 'PRODUCT' ? 'product_id' : 'service_id'),
+                                            e.target.value
+                                        )}
+                                        className="flex-1 p-3.5 rounded-lg border-2 border-gray-200 text-base bg-white focus:border-indigo-500 focus:ring-0 transition-colors"
+                                    >
+                                        <option value="">-- Select Item --</option>
+                                        {/* CLIENT MODE (Always Service) */}
+                                        {materialType === 'CLIENT' && jobWorkItems.map(j => (
+                                            <option key={j.id} value={j.name}>{j.name} (Service) - ₹{j.default_rate}</option>
+                                        ))}
+
+                                        {/* OWN MODE - PRODUCT */}
+                                        {materialType === 'OWN' && draftItem.item_type === 'PRODUCT' && products.map(p => (
+                                            <option key={p.id} value={p.id} disabled={p.current_stock <= 0}>{p.name} - Stock: {p.current_stock}{p.current_stock <= 0 ? ' (OUT)' : ''}</option>
+                                        ))}
+
+                                        {/* OWN MODE - SERVICE */}
+                                        {materialType === 'OWN' && draftItem.item_type === 'SERVICE' && jobWorkItems.map(j => (
+                                            <option key={j.id} value={j.id}>{j.name} (Service) - ₹{j.default_rate}</option>
+                                        ))}
+                                    </select>
+                                </div>
                             </div>
 
                             {/* Qty & Rate Grid */}
@@ -755,7 +832,10 @@ export function CreateOrder() {
                             ) : (
                                 fields.map((item, index) => (
                                     <div key={item.id} className="bg-gray-50 p-4 rounded-xl border border-gray-100 relative group hover:border-indigo-200 transition-colors">
-                                        <div className="font-bold text-gray-800 pr-8">{item.description}</div>
+                                        <div className="font-bold text-gray-800 pr-8">
+                                            {item.description}
+                                            {item.item_type === 'SERVICE' && <span className="ml-2 text-xs bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded">Service</span>}
+                                        </div>
                                         <div className="flex justify-between items-center mt-1 text-sm text-gray-600">
                                             <span>{item.quantity} {item.unit} x ₹{item.rate}</span>
                                             <span className="font-bold text-gray-900 text-lg">₹{formatIndianRupees(item.quantity * item.rate)}</span>

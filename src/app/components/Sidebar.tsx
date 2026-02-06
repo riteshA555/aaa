@@ -2,6 +2,7 @@ import {
   Home,
   ShoppingBag,
   Package,
+  Database,
   Gem,
   Users,
   Coins,
@@ -9,9 +10,11 @@ import {
   Calculator,
   FileText,
   Receipt,
+  CreditCard,
   UserCircle,
   Building2,
   Settings,
+  Layers,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
@@ -38,6 +41,7 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
       title: 'Inventory & Production',
       items: [
         { id: 'stock', path: '/stock', label: 'Stock Management', icon: Package },
+        { id: 'client-material', path: '/client-material', label: 'Client Material Ledger', icon: Database },
         { id: 'catalog', path: '/catalog', label: 'Unified Catalog', icon: Gem },
         { id: 'karigar', path: '/karigar', label: 'Artisan Portal', icon: Users },
         { id: 'settlement', path: '/settlement', label: 'Artisan Settlement', icon: Coins },
@@ -48,9 +52,16 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
       title: 'Accounting & Finance',
       items: [
         { id: 'accounting', path: '/accounting', label: 'Accounting Dashboard', icon: Calculator },
+        { id: 'customer-payments', path: '/customer-payments', label: 'Customer Payments', icon: CreditCard },
         { id: 'expenses', path: '/expenses', label: 'Expense Manager', icon: Receipt },
         { id: 'ledger', path: '/ledger', label: 'Ledger', icon: FileText },
         { id: 'gst-reports', path: '/gst-reports', label: 'GST Reports', icon: FileText },
+      ],
+    },
+    {
+      title: 'Masters',
+      items: [
+        { id: 'base-material-types', path: '/base-material-types', label: 'Base Material Types', icon: Layers },
       ],
     },
     {

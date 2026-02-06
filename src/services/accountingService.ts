@@ -142,7 +142,12 @@ export const getCustomerStatement = async (customerName: string, startDate?: str
         }
 
         // Return in descending order (newest first) for UI, but with correct closing balances
-        return result.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        return result.sort((a, b) => {
+            const dateCompare = new Date(b.date).getTime() - new Date(a.date).getTime();
+            if (dateCompare !== 0) return dateCompare;
+            // If same date, use created_at (descending)
+            return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
     })
 }
 

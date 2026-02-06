@@ -31,6 +31,17 @@ export interface Vendor {
     balance: number; // Positive = Payable (Credit), Negative = Advance (Debit)
 }
 
+export const getCustomerList = async (): Promise<{ id: string, name: string }[]> => {
+    const { data, error } = await supabase
+        .from('ledgers')
+        .select('id, name')
+        .eq('type', 'ASSET')
+        .order('name');
+
+    if (error) throw error;
+    return data || [];
+};
+
 export const getCustomers = async (): Promise<Customer[]> => {
     // 1. Get Asset Ledgers (Customers)
     const { data: ledgers, error } = await supabase

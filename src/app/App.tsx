@@ -15,7 +15,11 @@ import { Ledger } from './pages/Ledger';
 import { GSTReports } from './pages/GSTReports';
 import { Customers } from './pages/Customers';
 import { Vendors } from './pages/Vendors';
+import { ClientMaterialLedger } from './pages/ClientMaterialLedger';
+import { CustomerPayments } from './pages/CustomerPayments';
 import { SettingsPage } from './pages/SettingsPage';
+import { BaseMaterialTypes } from './pages/BaseMaterialTypes';
+import { ServiceMaster } from './pages/ServiceMaster';
 import Login from './pages/Login';
 import { SessionTimeout } from './components/shared/SessionTimeout';
 
@@ -48,6 +52,10 @@ const LayoutWrapper = () => {
         <Route path="orders/create" element={<CreateOrder />} />
         <Route path="orders/:id" element={<OrderPrint />} />
         <Route path="stock" element={<Stock />} />
+        <Route path="client-material" element={<ClientMaterialLedger />} />
+        <Route path="customer-payments" element={<CustomerPayments />} />
+        <Route path="base-material-types" element={<BaseMaterialTypes />} />
+        <Route path="service-master" element={<ServiceMaster />} />
         <Route path="catalog" element={<Catalog />} />
         <Route path="karigar" element={<Karigars />} />
         <Route path="settlement" element={<Karigars defaultTab="SETTLEMENT" />} />
